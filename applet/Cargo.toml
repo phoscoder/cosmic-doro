@@ -1,0 +1,20 @@
+# The panel applet stays on libcosmic: embedding in the COSMIC panel needs it.
+# It is its own crate so the window (gpui-kit) and the applet never pull in
+# each other's toolkit.
+[package]
+name = "cosmic-doro-applet"
+description = "COSMIC panel applet for Cosmic Doro"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+doro.workspace = true
+chrono.workspace = true
+
+[dependencies.libcosmic]
+git = "https://github.com/pop-os/libcosmic"
+rev = "12ae9ef3a8b9e36e6fb8459444341b680c2ccc7a"
+default-features = false
+features = ["applet", "tokio", "winit", "wayland", "multi-window", "a11y", "dbus-config", "x11"]
