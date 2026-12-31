@@ -165,10 +165,10 @@ impl Tone {
 
     fn file(self) -> (&'static str, &'static [u8]) {
         match self {
-            Tone::Start => ("start.oga", include_bytes!("../res/sounds/start.oga")),
-            Tone::Pause => ("pause.oga", include_bytes!("../res/sounds/pause.oga")),
-            Tone::FocusEnd => ("focus-end.oga", include_bytes!("../res/sounds/focus-end.oga")),
-            Tone::BreakEnd => ("break-end.oga", include_bytes!("../res/sounds/break-end.oga")),
+            Tone::Start => ("start.oga", include_bytes!("../../res/sounds/start.oga")),
+            Tone::Pause => ("pause.oga", include_bytes!("../../res/sounds/pause.oga")),
+            Tone::FocusEnd => ("focus-end.oga", include_bytes!("../../res/sounds/focus-end.oga")),
+            Tone::BreakEnd => ("break-end.oga", include_bytes!("../../res/sounds/break-end.oga")),
         }
     }
 

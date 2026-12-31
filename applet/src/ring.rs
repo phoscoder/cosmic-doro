@@ -1,8 +1,8 @@
-//! Canvas drawing shared by the window and the applet. Every color is pulled
+//! The timer ring drawn in the panel and its popup. Every color is pulled
 //! from the active COSMIC theme so the timer follows accent color and
 //! light/dark changes live.
 
-use crate::engine::Phase;
+use doro::engine::Phase;
 use cosmic::iced::alignment::Vertical;
 use cosmic::iced::mouse::Cursor;
 use cosmic::iced::widget::canvas::{self, Frame, Geometry, LineCap, Path, Stroke, Text};
@@ -78,7 +78,7 @@ fn text(content: impl Into<String>, pos: Point, size: f32, color: Color) -> Text
 
 // ---------------------------------------------------------------- Ring ----
 
-/// The big stopwatch ring on the timer page (and a tiny one in the panel).
+/// The stopwatch ring in the popup (and a tiny one in the panel).
 pub struct Ring {
     pub phase: Phase,
     pub progress: f32,
@@ -203,164 +203,6 @@ impl<M> canvas::Program<M, Theme, Renderer> for Ring {
             f.fill(&Path::circle(p, side * if current { 0.016 } else { 0.012 }), col);
         }
 
-        vec![f.into_geometry()]
-    }
-}
-
-// -------------------------------------------------------------- Charts ----
-
-/// Vertical bar chart with labels underneath, used for the week and hours.
-pub struct Bars {
-    pub values: Vec<i64>,
-    pub labels: Vec<String>,
-    pub highlight: Option<usize>,
-    /// Optional dashed reference line (e.g. daily goal) in the same unit.
-    pub reference: Option<i64>,
-    pub show_values: bool,
-    /// Only draw every n-th label.
-    pub label_every: usize,
-}
-
-impl<M> canvas::Program<M, Theme, Renderer> for Bars {
-    type State = ();
-
-    fn draw(&self, _: &(), renderer: &Renderer, theme: &Theme, bounds: Rectangle, cursor: Cursor) -> Vec<Geometry> {
-        let mut f = Frame::new(renderer, bounds.size());
-        let fgc = fg(theme);
-        let accent = color(theme.cosmic().accent_color());
-        let n = self.values.len().max(1);
-        let label_h = 20.0;
-        let top_pad = if self.show_values { 18.0 } else { 6.0 };
-        let chart_h = (bounds.height - label_h - top_pad).max(1.0);
-        let max = self
-            .values
-            .iter()
-            .copied()
-            .chain(self.reference)
-            .max()
-            .unwrap_or(0)
-            .max(1) as f32;
-        let slot = bounds.width / n as f32;
-        let bar_w = (slot * 0.62).min(44.0);
-        let hover = cursor.position_in(bounds).map(|p| (p.x / slot) as usize);
-
-        // Baseline.
-        let base_y = top_pad + chart_h;
-        f.fill_rectangle(Point::new(0.0, base_y), Size::new(bounds.width, 1.0), alpha(fgc, 0.12));
-
-        for (i, v) in self.values.iter().enumerate() {
-            let h = (*v as f32 / max * chart_h).max(if *v > 0 { 3.0 } else { 0.0 });
-            let x = slot * i as f32 + (slot - bar_w) / 2.0;
-            let is_hi = self.highlight == Some(i);
-            let hovered = hover == Some(i);
-            let col = if is_hi || hovered { accent } else { alpha(accent, 0.45) };
-            // Empty slot ghost so the rhythm of the chart stays readable.
-            f.fill(
-                &Path::rounded_rectangle(Point::new(x, top_pad), Size::new(bar_w, chart_h), (bar_w / 2.0).min(6.0).into()),
-                alpha(fgc, 0.035),
-            );
-            if h > 0.0 {
-                f.fill(
-                    &Path::rounded_rectangle(Point::new(x, base_y - h), Size::new(bar_w, h), (bar_w / 2.0).min(6.0).into()),
-                    col,
-                );
-            }
-            if (self.show_values || hovered) && *v > 0 {
-                f.fill_text(text(
-                    crate::format_minutes(*v),
-                    Point::new(x + bar_w / 2.0, (base_y - h - 9.0).max(8.0)),
-                    11.0,
-                    alpha(fgc, if hovered { 1.0 } else { 0.7 }),
-                ));
-            }
-            if i % self.label_every.max(1) == 0 {
-                if let Some(l) = self.labels.get(i) {
-                    f.fill_text(text(
-                        l.clone(),
-                        Point::new(x + bar_w / 2.0, base_y + label_h / 2.0 + 2.0),
-                        11.0,
-                        alpha(fgc, if is_hi { 0.95 } else { 0.55 }),
-                    ));
-                }
-            }
-        }
-
-        if let Some(r) = self.reference.filter(|r| *r > 0) {
-            let y = base_y - r as f32 / max * chart_h;
-            let mut x = 0.0;
-            while x < bounds.width {
-                f.fill_rectangle(Point::new(x, y), Size::new(5.0, 1.0), alpha(color(theme.cosmic().success_color()), 0.8));
-                x += 9.0;
-            }
-        }
-        vec![f.into_geometry()]
-    }
-
-    fn mouse_interaction(&self, _: &(), _: Rectangle, _: Cursor) -> cosmic::iced::mouse::Interaction {
-        cosmic::iced::mouse::Interaction::default()
-    }
-}
-
-/// GitHub-style activity grid: columns are weeks, rows are weekdays.
-pub struct Heatmap {
-    /// (week column, weekday row 0=Mon, minutes)
-    pub cells: Vec<(usize, usize, i64)>,
-    pub weeks: usize,
-    pub month_labels: Vec<(usize, String)>,
-}
-
-impl<M> canvas::Program<M, Theme, Renderer> for Heatmap {
-    type State = ();
-
-    fn draw(&self, _: &(), renderer: &Renderer, theme: &Theme, bounds: Rectangle, cursor: Cursor) -> Vec<Geometry> {
-        let mut f = Frame::new(renderer, bounds.size());
-        let fgc = fg(theme);
-        let accent = color(theme.cosmic().accent_color());
-        let left = 30.0;
-        let top = 18.0;
-        let gap = 3.0;
-        let cell = ((bounds.width - left) / self.weeks.max(1) as f32 - gap)
-            .min((bounds.height - top) / 7.0 - gap)
-            .max(4.0);
-        let max = self.cells.iter().map(|c| c.2).max().unwrap_or(0).max(1) as f32;
-
-        for (row, name) in [(0, "Mon"), (2, "Wed"), (4, "Fri")] {
-            f.fill_text(Text {
-                align_x: TextAlign::Left,
-                ..text(name, Point::new(0.0, top + row as f32 * (cell + gap) + cell / 2.0), 10.0, alpha(fgc, 0.5))
-            });
-        }
-        for (col, name) in &self.month_labels {
-            f.fill_text(Text {
-                align_x: TextAlign::Left,
-                ..text(name.clone(), Point::new(left + *col as f32 * (cell + gap), 7.0), 10.0, alpha(fgc, 0.5))
-            });
-        }
-
-        let mut tip = None;
-        for (col, row, mins) in &self.cells {
-            let p = Point::new(left + *col as f32 * (cell + gap), top + *row as f32 * (cell + gap));
-            let col_ = if *mins == 0 {
-                alpha(fgc, 0.07)
-            } else {
-                alpha(accent, 0.3 + 0.7 * (*mins as f32 / max).sqrt())
-            };
-            f.fill(&Path::rounded_rectangle(p, Size::new(cell, cell), (cell * 0.25).into()), col_);
-            if let Some(cp) = cursor.position_in(bounds) {
-                if Rectangle::new(p, Size::new(cell, cell)).contains(cp) {
-                    tip = Some((p, *mins));
-                }
-            }
-        }
-        if let Some((p, mins)) = tip {
-            f.stroke(
-                &Path::rounded_rectangle(p, Size::new(cell, cell), (cell * 0.25).into()),
-                Stroke::default().with_width(1.5).with_color(fgc),
-            );
-            let label = if mins == 0 { "No focus".to_string() } else { crate::format_minutes(mins) };
-            let x = (p.x + cell / 2.0).clamp(30.0, bounds.width - 30.0);
-            f.fill_text(text(label, Point::new(x, (p.y - 8.0).max(6.0)), 11.0, fgc));
-        }
         vec![f.into_geometry()]
     }
 }

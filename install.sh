@@ -21,7 +21,7 @@ if [[ "${1:-}" == "uninstall" ]]; then
   exit 0
 fi
 
-cargo build --release
+cargo build --release --workspace
 install -Dm755 target/release/cosmic-doro        "$BIN/cosmic-doro"
 install -Dm755 target/release/cosmic-doro-applet "$BIN/cosmic-doro-applet"
 install -Dm755 target/release/cosmic-doro-tray   "$BIN/cosmic-doro-tray"

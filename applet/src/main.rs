@@ -8,9 +8,11 @@ use cosmic::widget::{self, canvas, icon};
 use cosmic::{Element, theme};
 use doro::config::Settings;
 use doro::engine::{self, Command, Phase, Status, TimerState};
-use doro::ui::{self, Ring};
 use doro::{format_clock, format_minutes};
+use ring::Ring;
 use std::time::{Duration, SystemTime};
+
+mod ring;
 
 fn main() -> cosmic::iced::Result {
     cosmic::applet::run::<Applet>(())
@@ -67,7 +69,7 @@ impl Applet {
             .push(
                 widget::text::heading(t.phase.title())
                     .width(Length::Fill)
-                    .class(theme::Text::Color(ui::phase_color(&theme::active(), phase))),
+                    .class(theme::Text::Color(ring::phase_color(&theme::active(), phase))),
             )
             .push(widget::text::caption(format!("{status} · round {}/{}", t.round, s.rounds.max(1))));
 
